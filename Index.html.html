@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily Tracker</title>
+<style>
+:root{--bg:#f2f5f3;--card:#fff;--ink:#16302a;--mute:#5f7570;--line:#d5dfdb;--acc:#1d6b59;--free:#fff6dc;--freeb:#e2b53e}
+@media(prefers-color-scheme:dark){:root{--bg:#10201c;--card:#182c27;--ink:#e6f0ec;--mute:#93aca5;--line:#2b443d;--acc:#4fbf9f;--free:#3a331a;--freeb:#a7822a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Georgia,"Times New Roman",serif;padding:14px;max-width:820px;margin:auto}
+h1{font-size:1.5rem;margin:6px 0 0}h2{font-size:1.05rem;margin:22px 0 8px}
+.sub{color:var(--mute);font-size:.9rem}
+.slot,.row,.box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;margin:8px 0}
+.slot.free{background:var(--free);border-color:var(--freeb)}
+.top{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+.top b{font-size:1rem}.pl{color:var(--mute);font-size:.85rem}
+.g{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;align-items:center}
+input,textarea,select,button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px}
+textarea{width:100%;min-height:58px;margin-top:6px}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
+input[type=text]{flex:1;min-width:120px}
+button{background:var(--acc);color:#fff;border:0;padding:9px 14px;cursor:pointer}
+button.l{background:none;color:var(--acc);border:1px solid var(--acc)}
+.mins{margin-left:auto;color:var(--acc);font-weight:700}
+.nm{display:flex;gap:14px;flex-wrap:wrap}.nm label{display:flex;gap:6px;align-items:center}
+#bar{position:sticky;bottom:0;background:var(--bg);padding:10px 0;display:flex;gap:10px;align-items:center;border-top:1px solid var(--line)}
+#st{color:var(--mute);font-size:.9rem}
+details{margin-top:8px}
+</style></head><body>
+<h1 id="dt"></h1>
+<div class="sub">Page band karne par ya 15 second baad khud Google Sheet mein save hota hai.</div>
+<details id="set"><summary>Sheet connection</summary>
+<div class="g"><input type="text" id="url" placeholder="Apps Script Web App URL yahan paste karein"><button class="l" onclick="saveUrl()">URL save</button></div></details>
+
+<h2>Aaj ke kaam</h2><div id="slots"></div>
+
+<h2>Namaz</h2><div class="box"><div class="nm" id="nm"></div><div class="sub" id="nc"></div></div>
+
+<h2>Diet</h2><div id="diet"></div><button class="l" onclick="addDiet()">+ Khana add</button>
+
+<h2>Naya / unexpected kaam</h2><div id="bk"></div><button class="l" onclick="addBk()">+ Kaam add</button>
+
+<h2>Overview aur kal ka note</h2>
+<div class="box"><textarea id="ov" placeholder="Aaj ka overview"></textarea><textarea id="nx" placeholder="Kal ke liye note"></textarea>
+<div class="g"><label>Sleep time <input type="time" id="sl"></label></div></div>
+
+<h2>Khali jagah</h2><div class="box"><textarea id="fw" style="min-height:120px" placeholder="Jo dil chahe likhein"></textarea></div>
+
+<div id="bar"><button onclick="send(true)">Abhi save</button><span id="st"></span></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const SL=[["SEO WP-Buddies","9:30-11:30"],["Break","11:30-12:00"],["Blogging","12:00-1:00"],["Bachon ko lana, khana, namaz","1:00-2:00"],["Khali slot: kya kiya","2:00-5:00",1],["Job","5:00-7:00"],["Khali slot: kya kiya","7:00-9:00",1],["Job","9:00-10:00"],["Overview aur kal ka note","10:00-10:30"]];
+const NM=["Fajr","Zuhr","Asr","Maghrib","Isha"];
+let D=new Date(),date=D.toLocaleDateString('en-CA'),sid=date+'-'+Date.now().toString(36);
+$('#dt').textContent=D.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+$('#slots').innerHTML=SL.map(s=>`<div class="slot${s[2]?' free':''}" data-n="${s[0]}" data-p="${s[1]}"><div class="top"><label><input type="checkbox" class="dn"> <b>${s[0]}</b></label><span class="pl">${s[1]}</span></div>
+${s[2]?'<div class="g"><label>Start <input type="time" class="s"></label><label>End <input type="time" class="e"></label><span class="mins"></span></div>':''}
+<textarea class="t" placeholder="Kya kiya, kis se mila, result"></textarea></div>`).join('');
+$('#nm').innerHTML=NM.map(n=>`<label><input type="checkbox" data-n="${n}"> ${n}</label>`).join('');
+const mm=(a,b)=>{if(!a||!b)return'';let x=(b.split(':')[0]*60+ +b.split(':')[1])-(a.split(':')[0]*60+ +a.split(':')[1]);return x<0?x+1440:x};
+function addDiet(){$('#diet').insertAdjacentHTML('beforeend','<div class="row g"><input type="time" class="dtm"><input type="text" class="dtx" placeholder="Kya khaya"></div>')}
+function addBk(){$('#bk').insertAdjacentHTML('beforeend','<div class="row"><div class="g"><input type="text" class="bt" placeholder="Kaam"><select class="bp"><option>High</option><option selected>Medium</option><option>Low</option></select><select class="bs"><option>Aaj 2-5</option><option>Aaj 7-9</option><option>Kal 2-5</option><option>Kal 7-9</option><option>Baad mein decide</option></select></div></div>')}
+addDiet();addBk();
+const els=()=>[...document.querySelectorAll('#slots input,#slots textarea,#nm input,#diet input,#bk input,#bk select,#ov,#nx,#sl,#fw')];
+function store(){localStorage.setItem('state',JSON.stringify({date,sid,nd:document.querySelectorAll('#diet .row').length,nb:document.querySelectorAll('#bk .row').length,v:els().map(e=>e.type==='checkbox'?e.checked:e.value)}))}
+try{const st=JSON.parse(localStorage.getItem('state')||'null');if(st&&st.date===date){sid=st.sid;while(document.querySelectorAll('#diet .row').length<st.nd)addDiet();while(document.querySelectorAll('#bk .row').length<st.nb)addBk();els().forEach((e,i)=>{if(e.type==='checkbox')e.checked=!!st.v[i];else if(st.v[i]!=null)e.value=st.v[i]})}}catch(x){}
+function rows(){const R=[],now=new Date().toLocaleString('en-GB'),b=(sec,it,pl,dn,s,e,m,tx)=>R.push([date,sid,now,sec,it,pl,dn,s,e,m,tx]);
+document.querySelectorAll('.slot').forEach(x=>{const dn=x.querySelector('.dn').checked,s=x.querySelector('.s')?.value||'',e=x.querySelector('.e')?.value||'',t=x.querySelector('.t').value.trim(),m=mm(s,e),mn=x.querySelector('.mins');if(mn)mn.textContent=m!==''?m+' min':'';if(dn||s||e||t)b('Kaam',x.dataset.n,x.dataset.p,dn?'Done':'Pending',s,e,m,t)});
+const nm=[...document.querySelectorAll('#nm input')];const c=nm.filter(i=>i.checked).length;$('#nc').textContent='Aaj '+c+' / 5';if(c)nm.forEach(i=>b('Namaz',i.dataset.n,'',i.checked?'Done':'Pending','','','',''));
+document.querySelectorAll('#diet .row').forEach(x=>{const t=x.querySelector('.dtx').value.trim(),w=x.querySelector('.dtm').value;if(t||w)b('Diet','',w,'','','','',t)});
+document.querySelectorAll('#bk .row').forEach(x=>{const t=x.querySelector('.bt').value.trim();if(t)b('Backlog',t,x.querySelector('.bs').value,'Pending','','','',x.querySelector('.bp').value)});
+[['ov','Overview'],['nx','Kal ka note'],['fw','Khali jagah']].forEach(([i,n])=>{const v=$('#'+i).value.trim();if(v)b('Notes',n,'','','','','',v)});
+if($('#sl').value)b('Sleep','Sleep time','', '', $('#sl').value,'','','');
+return R}
+let dirty=0,tm;rows();
+function post(p){const u=localStorage.getItem('sheetUrl');if(!u)return false;fetch(u,{method:'POST',mode:'no-cors',keepalive:true,headers:{'Content-Type':'text/plain'},body:JSON.stringify(p)}).then(()=>{$('#st').textContent='Saved '+new Date().toLocaleTimeString('en-GB')}).catch(()=>{queue(p);$('#st').textContent='Offline: baad mein save hoga'});return true}
+function queue(p){const q=JSON.parse(localStorage.getItem('q')||'[]').filter(x=>x.sid!==p.sid);q.push(p);localStorage.setItem('q',JSON.stringify(q))}
+function send(manual){const r=rows();if(!r.length){if(manual)$('#st').textContent='Abhi kuch likha nahi';return}
+const p={sid,rows:r};if(!post(p)){queue(p);$('#st').textContent='Sheet URL set karein, data is device par rakha hai';$('#set').open=true}dirty=0}
+function saveUrl(){localStorage.setItem('sheetUrl',$('#url').value.trim());$('#st').textContent='URL save ho gaya';flush()}
+function flush(){const q=JSON.parse(localStorage.getItem('q')||'[]');if(!q.length||!localStorage.getItem('sheetUrl'))return;localStorage.removeItem('q');q.filter(p=>p.sid!==sid).forEach(post)}
+$('#url').value=localStorage.getItem('sheetUrl')||'';if(!$('#url').value)$('#set').open=true;flush();
+document.addEventListener('input',()=>{dirty=1;rows();store();clearTimeout(tm);tm=setTimeout(()=>send(),15000)});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&dirty)send()});
+addEventListener('pagehide',()=>{if(dirty)send()});
+</script></body></html>
